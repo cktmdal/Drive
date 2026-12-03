@@ -1,1 +1,310 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>운전면허 도형 기호 랜덤 학습</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+    }
 
+    body {
+      background-color: #f4f6f9;
+      color: #1e293b;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      background: #ffffff;
+      width: 100%;
+      max-width: 560px;
+      border-radius: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+      padding: 32px 28px;
+      text-align: center;
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      font-size: 0.95rem;
+      color: #64748b;
+      margin-bottom: 24px;
+    }
+
+    /* 타이머 & 진행 상태 바 */
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #f1f5f9;
+      padding: 12px 18px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .timer-text {
+      color: #2563eb;
+      font-size: 1.05rem;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 100%;
+      background: #2563eb;
+      transition: width 1s linear;
+    }
+
+    /* 이미지 출력 박스 */
+    .image-box {
+      width: 100%;
+      height: 300px;
+      background: #f8fafc;
+      border: 2px dashed #cbd5e1;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      margin-bottom: 24px;
+      padding: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .image-box img {
+      max-width: 100%;
+      max-height: 230px;
+      object-fit: contain;
+      border-radius: 8px;
+    }
+
+    .file-badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(15, 23, 42, 0.75);
+      color: #fff;
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+
+    .error-msg {
+      color: #ef4444;
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    /* 컨트롤 버튼 */
+    .controls {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    button {
+      flex: 1;
+      padding: 13px 16px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-toggle {
+      background: #2563eb;
+      color: #ffffff;
+    }
+
+    .btn-toggle.paused {
+      background: #10b981;
+    }
+
+    .btn-next {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+
+    .btn-next:hover {
+      background: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🚗 운전면허 도형 기호 학습</h1>
+      <p>10초마다 새로운 도형 기호가 랜덤으로 출제됩니다.</p>
+    </header>
+
+    <div class="status-bar">
+      <span id="counterText">진행: 0 / 0</span>
+      <span class="timer-text">남은 시간: <strong id="timeLeft">10</strong>초</span>
+    </div>
+
+    <div class="progress-track">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+
+    <div class="image-box" id="imageBox">
+      <span class="file-badge" id="fileBadge">random1.png</span>
+      <img id="signImage" src="" alt="운전면허 도형 기호" />
+    </div>
+
+    <div class="controls">
+      <button id="toggleBtn" class="btn-toggle" onclick="toggleTimer()">일시정지</button>
+      <button class="btn-next" onclick="nextImmediate()">다음 도형 바로보기 ➔</button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // [설정 영역] 이미지만 추가한 뒤 여기 숫자만 수정하세요!
+    // ==========================================
+    const IMAGE_FOLDER = 'images';      // 이미지 폴더 이름
+    const FILE_PREFIX = 'random';       // 파일명 접두사 (random1, random2...)
+    const FILE_EXT = 'png';             // 확장자 ('png', 'jpg', 'webp' 등)
+    const TOTAL_IMAGES = 10;            // 현재 폴더에 넣은 총 이미지 개수
+    const INTERVAL_SEC = 10;            // 자동 전환 간격 (초)
+    // ==========================================
+
+    let remainingPool = [];
+    let shownCount = 0;
+    let timeLeft = INTERVAL_SEC;
+    let timerId = null;
+    let isPaused = false;
+
+    const signImage = document.getElementById('signImage');
+    const fileBadge = document.getElementById('fileBadge');
+    const timeLeftEl = document.getElementById('timeLeft');
+    const counterTextEl = document.getElementById('counterText');
+    const progressFill = document.getElementById('progressFill');
+    const toggleBtn = document.getElementById('toggleBtn');
+    const imageBox = document.getElementById('imageBox');
+
+    // 1부터 TOTAL_IMAGES까지 숫자 배열 생성 후 셔플
+    function refillPool() {
+      remainingPool = Array.from({ length: TOTAL_IMAGES }, (_, i) => i + 1);
+      for (let i = remainingPool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [remainingPool[i], remainingPool[j]] = [remainingPool[j], remainingPool[i]];
+      }
+      shownCount = 0;
+    }
+
+    // 다음 랜덤 이미지 출력
+    function showRandomImage() {
+      if (remainingPool.length === 0) {
+        refillPool(); // 모든 문제를 한 바퀴 다 보면 다시 섞어서 반복
+      }
+
+      const selectedNum = remainingPool.pop();
+      shownCount++;
+
+      const fileName = `${FILE_PREFIX}${selectedNum}.${FILE_EXT}`;
+      const filePath = `${IMAGE_FOLDER}/${fileName}`;
+
+      // 에러 메시지 초기화 후 이미지 표시
+      const oldError = imageBox.querySelector('.error-msg');
+      if (oldError) oldError.remove();
+      signImage.style.display = 'block';
+
+      fileBadge.textContent = fileName;
+      signImage.src = filePath;
+      counterTextEl.textContent = `진행: ${shownCount} / ${TOTAL_IMAGES}`;
+
+      // 이미지 파일이 없을 때 안내 표시
+      signImage.onerror = () => {
+        signImage.style.display = 'none';
+        const msg = document.createElement('div');
+        msg.className = 'error-msg';
+        msg.innerHTML = `<strong>${filePath}</strong> 파일을 찾을 수 없습니다.<br>폴더 경로와 파일 확장자(${FILE_EXT})를 확인해주세요.`;
+        imageBox.appendChild(msg);
+      };
+
+      resetCountdown();
+    }
+
+    // 10초 카운트다운 초기화 및 시작
+    function resetCountdown() {
+      timeLeft = INTERVAL_SEC;
+      updateTimerUI();
+
+      if (timerId) clearInterval(timerId);
+      if (!isPaused) {
+        timerId = setInterval(() => {
+          timeLeft--;
+          updateTimerUI();
+
+          if (timeLeft <= 0) {
+            showRandomImage();
+          }
+        }, 1000);
+      }
+    }
+
+    // 타이머 숫자 및 프로그레스 바 갱신
+    function updateTimerUI() {
+      timeLeftEl.textContent = timeLeft;
+      const percent = (timeLeft / INTERVAL_SEC) * 100;
+      progressFill.style.width = `${percent}%`;
+    }
+
+    // 일시정지 / 재개 토글
+    function toggleTimer() {
+      isPaused = !isPaused;
+      if (isPaused) {
+        clearInterval(timerId);
+        toggleBtn.textContent = '다시 시작';
+        toggleBtn.classList.add('paused');
+      } else {
+        toggleBtn.textContent = '일시정지';
+        toggleBtn.classList.remove('paused');
+        resetCountdown();
+      }
+    }
+
+    // 버튼 클릭 시 즉시 다음 문제로 이동
+    function nextImmediate() {
+      showRandomImage();
+    }
+
+    // 페이지 로드 시 첫 문제 시작
+    window.onload = () => {
+      refillPool();
+      showRandomImage();
+    };
+  </script>
+</body>
+</html>
